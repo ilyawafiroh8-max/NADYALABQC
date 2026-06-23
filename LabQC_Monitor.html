@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LabQC Monitor - Sistem Kontrol Kualitas Kimia Klinik</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <script src="https://cdn.jsdelivr.net/npm/exceljs@4.3.0/dist/exceljs.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased flex h-screen w-full overflow-hidden">
+
+    <aside class="w-64 bg-blue-900 text-white flex flex-col shadow-lg shrink-0">
+        <div class="p-6 border-b border-blue-800 flex items-center gap-3">
+            <div class="bg-white text-blue-900 rounded font-bold px-2 py-1 text-lg">QC</div>
+            <div>
+                <h1 class="font-bold text-md leading-tight">LabQC Monitor</h1>
+                <span class="text-[10px] text-blue-300 uppercase font-semibold">Patologi Klinik</span>
+            </div>
+        </div>
+        <nav class="flex-1 p-4 space-y-1">
+            <button onclick="switchTab('dashboard')" id="btn-dashboard" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium bg-blue-700 text-white shadow">
+                <span>📊</span> Dashboard Utama
+            </button>
+            <button onclick="switchTab('input')" id="btn-input" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium text-blue-100 hover:bg-blue-800">
+                <span>📝</span> Input Data QC
+            </button>
+            <button onclick="switchTab('westgard')" id="btn-westgard" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium text-blue-100 hover:bg-blue-800">
+                <span>🛡️</span> Evaluasi Westgard
+            </button>
+            <button onclick="switchTab('chart')" id="btn-chart" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium text-blue-100 hover:bg-blue-800">
+                <span>📉</span> Grafik Levey-Jennings
+            </button>
+            <button onclick="switchTab('history')" id="btn-history" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium text-blue-100 hover:bg-blue-800">
+                <span>📂</span> Riwayat Log QC
+            </button>
+            <button onclick="switchTab('reports')" id="btn-reports" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium text-blue-100 hover:bg-blue-800">
+                <span>📄</span> Ekspor Laporan
+            </button>
+            <button onclick="switchTab('audit')" id="btn-audit" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium text-blue-100 hover:bg-blue-800">
+                <span>🔍</span> Audit Trail
+            </button>
+        </nav>
+        <div class="p-4 bg-blue-950 border-t border-blue-800 text-xs">
+            <p class="text-blue-400">Petugas Aktif:</p>
+            <p class="font-bold">Alex Rivera (Supervisor)</p>
+        </div>
+    </aside>
+
+    <main class="flex-1 flex flex-col overflow-y-auto">
+        <header class="bg-white border-b border-slate-200 px-8 py-4 flex justify-between items-center shadow-sm shrink-0">
+            <h2 id="page-title" class="text-xl font-bold tracking-tight text-slate-800 uppercase">Dashboard Utama</h2>
+            <div class="text-xs text-slate-500">Tanggal Sistem: <span class="font-semibold text-slate-700">2026-06-23</span></div>
+        </header>
+
+        <div class="p-8 max-w-6xl mx-auto w-full flex-1">
+            
+            <div id="tab-dashboard" class="tab-content space-y-6">
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    <div class="bg-white p-5 rounded-xl border border-slate-200 border-l-4 border-blue-600 shadow-sm">
+                        <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Total Pengujian</p>
+                        <p id="stat-total" class="text-2xl font-black mt-1">4</p>
+                    </div>
+                    <div class="bg-white p-5 rounded-xl border border-slate-200 border-l-4 border-green-500 shadow-sm">
+                        <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Diterima (Accept)</p>
+                        <p id="stat-accept" class="text-2xl font-black text-green-600 mt-1">2</p>
+                    </div>
+                    <div class="bg-white p-5 rounded-xl border border-slate-200 border-l-4 border-yellow-500 shadow-sm">
+                        <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Peringatan (Warning)</p>
+                        <p id="stat-warning" class="text-2xl font-black text-yellow-600 mt-1">1</p>
+                    </div>
+                    <div class="bg-white p-5 rounded-xl border border-slate-200 border-l-4 border-red-500 shadow-sm">
+                        <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Ditolak (Reject)</p>
+                        <p id="stat-reject" class="text-2xl font-black text-red-600 mt-1">1</p>
+                    </div>
+                </div>
+                <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+                    <h3 class="font-bold text-slate-800 mb-4">Parameter Kritis dengan Pelanggaran Terbanyak</h3>
+                    <div class="space-y-3 text-sm">
+                        <div>
+                            <div class="flex justify-between mb-1"><span>Glukosa Darah</span><span class="text-red-500 font-bold">1 Kali Reject</span></div>
+                            <div class="w-full bg-slate-100 h-2 rounded"><div class="bg-red-500 h-2 rounded w-1/3"></div></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="tab-input" class="tab-content hidden max-w-3xl mx-auto bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
+                <form id="qcForm" onsubmit="handleFormSubmit(event)" class="space-y-6">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Analis</label>
+                            <input type="text" id="form-analyst" class="w-full p-2 border border-slate-200 bg-slate-50 rounded text-sm" value="Alex Rivera" readonly />
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Tanggal</label>
+                            <input type="date" id="form-date" class="w-full p-2 border border-slate-200 rounded text-sm" value="2026-06-23" required />
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Jam</label>
+                            <input type="time" id="form-time" class="w-full p-2 border border-slate-200 rounded text-sm" value="15:45" required />
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Parameter</label>
+                            <select id="form-parameter" class="w-full p-2 border border-slate-200 rounded text-sm" onchange="updateCalculations()">
+                                <option value="Glukosa">Glukosa</option>
+                                <option value="Kreatinin">Kreatinin</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Level QC</label>
+                            <select id="form-level" class="w-full p-2 border border-slate-200 rounded text-sm">
+                                <option>Level 1</option>
+                                <option>Level 2</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Lot Control</label>
+                            <input type="text" id="form-control-lot" class="w-full p-2 border border-slate-200 rounded text-sm" value="GL-104" required />
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Lot Reagen</label>
+                            <input type="text" id="form-reagent-lot" class="w-full p-2 border border-slate-200 rounded text-sm" value="RG-992" required />
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-4 bg-slate-50 p-4 rounded-lg border border-slate-200">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Target Mean</label>
+                            <input type="number" step="any" id="form-mean" class="w-full p-2 border border-slate-200 rounded text-sm bg-white" value="100" oninput="updateCalculations()" required />
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Target SD</label>
+                            <input type="number" step="any" id="form-sd" class="w-full p-2 border border-slate-200 rounded text-sm bg-white" value="4" oninput="updateCalculations()" required />
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-blue-600 uppercase mb-1">Hasil Alat</label>
+                            <input type="number" step="any" id="form-value" class="w-full p-2 border-2 border-blue-500 rounded text-sm bg-white font-bold" oninput="updateCalculations()" placeholder="Nilai Angka" required />
+                        </div>
+                        <div class="flex flex-col justify-end">
+                            <button type="submit" class="bg-blue-600 text-white font-bold py-2 px-4 rounded text-sm hover:bg-blue-700 transition-colors">Simpan & Cek</button>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-3 gap-3 text-center text-xs font-bold">
+                        <div class="bg-blue-50 p-3 rounded border border-blue-100">Bias: <span id="calc-bias" class="text-blue-800 text-sm block mt-0.5">0.00%</span></div>
+                        <div class="bg-purple-50 p-3 rounded border border-purple-100">SDI: <span id="calc-sdi" class="text-purple-800 text-sm block mt-0.5">0.00</span></div>
+                        <div class="bg-indigo-50 p-3 rounded border border-indigo-100">CV Target: <span id="calc-cv" class="text-indigo-800 text-sm block mt-0.5">4.00%</span></div>
+                    </div>
+                </form>
+            </div>
+
+            <div id="tab-westgard" class="tab-content hidden bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                <table class="w-full text-left text-sm">
+                    <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 text-xs uppercase font-bold">
+                        <tr>
+                            <th class="p-4">Parameter / Spesimen</th>
+                            <th class="p-4">Indeks SDI</th>
+                            <th class="p-4">Status Evaluasi</th>
+                            <th class="p-4">Detil Aturan Pelanggaran</th>
+                        </tr>
+                    </thead>
+                    <tbody id="westgard-table-body" class="divide-y divide-slate-100"></tbody>
+                </table>
+            </div>
+
+            <div id="tab-chart" class="tab-content hidden bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4">
+                <div>
+                    <h3 class="font-bold text-slate-800">Grafik Kontrol Mutu (Levey-Jennings Chart)</h3>
+                    <p class="text-xs text-slate-400">Uji Tren Konsekutif untuk Parameter: <strong class="text-slate-600">Glukosa Level 1</strong></p>
+                </div>
+                <div class="h-96 w-full">
+                    <canvas id="ljChartCanvas"></canvas>
+                </div>
+            </div>
+
+            <div id="tab-history" class="tab-content hidden space-y-4">
+                <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex gap-4">
+                    <input type="text" id="search-param" oninput="renderData()" placeholder="Cari nama parameter..." class="p-2 border border-slate-200 rounded text-sm flex-1" />
+                    <input type="text" id="search-analyst" oninput="renderData()" placeholder="Cari nama analis..." class="p-2 border border-slate-200 rounded text-sm flex-1" />
+                </div>
+                <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 text-xs uppercase font-bold">
+                            <tr>
+                                <th class="p-4">Tanggal & Jam</th>
+                                <th className="p-4" style="padding: 1rem;">Analis</th>
+                                <th class="p-4">Parameter</th>
+                                <th class="p-4">Target Mean</th>
+                                <th class="p-4">Hasil Pembacaan</th>
+                                <th class="p-4">SDI</th>
+                                <th class="p-4">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="history-table-body" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="tab-reports" class="tab-content hidden bg-white p-8 rounded-xl border border-slate-200 shadow-sm max-w-md mx-auto text-center space-y-4">
+                <div class="text-4xl">📄</div>
+                <h3 class="font-bold text-lg text-slate-800">Cetak & Unduh Dokumen Validasi Klinis</h3>
+                <p class="text-xs text-slate-400">Berkas laporan dioptimalkan untuk kebutuhan verifikasi komite akreditasi laboratorium.</p>
+                <div class="flex gap-3 justify-center pt-2">
+                    <button onclick="exportToExcel()" class="bg-emerald-600 text-white font-bold py-2 px-4 rounded text-sm hover:bg-emerald-700 transition-colors">Unduh Excel (.XLSX)</button>
+                    <button onclick="exportToPDF()" class="bg-red-600 text-white font-bold py-2 px-4 rounded text-sm hover:bg-red-700 transition-colors">Cetak PDF (.PDF)</button>
+                </div>
+            </div>
+
+            <div id="tab-audit" class="tab-content hidden bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="bg-slate-50 p-4 border-b border-slate-200 text-xs font-bold text-slate-500 uppercase tracking-wider">
+                    Sistem Rekam Jejak Keamanan & Validasi Tindakan Petugas (Log Audit)
+                </div>
+                <div id="audit-log-container" class="divide-y divide-slate-100 text-sm"></div>
+            </div>
+
+        </div>
+    </main>
+
+    <script>
+        // Data Global Aplikasi
+        let qcData = [
+            { id: 1, analyst: 'Sarah Jenkins', date: '2026-06-20', time: '08:30', parameter: 'Glukosa', level: 'Level 1', controlLot: 'GL-104', reagentLot: 'RG-992', mean: 100, sd: 4, value: 102, sdi: 0.5, cv: 4.0, bias: 2.0, status: 'Accept', rule: null },
+            { id: 2, analyst: 'Sarah Jenkins', date: '2026-06-21', time: '09:15', parameter: 'Glukosa', level: 'Level 1', controlLot: 'GL-104', reagentLot: 'RG-992', mean: 100, sd: 4, value: 109, sdi: 2.25, cv: 4.0, bias: 9.0, status: 'Warning', rule: 'Peringatan 1(2s): Nilai melampaui ±2 SD' },
+            { id: 3, analyst: 'Alex Rivera', date: '2026-06-22', time: '08:00', parameter: 'Glukosa', level: 'Level 1', controlLot: 'GL-104', reagentLot: 'RG-992', mean: 100, sd: 4, value: 113, sdi: 3.25, cv: 4.0, bias: 13.0, status: 'Reject', rule: 'Pelanggaran Aturan 1(3s): Nilai di luar ±3 SD' },
+            { id: 4, analyst: 'Alex Rivera', date: '2026-06-23', time: '07:45', parameter: 'Kreatinin', level: 'Level 2', controlLot: 'CR-202', reagentLot: 'RG-441', mean: 2.1, sd: 0.1, value: 2.12, sdi: 0.2, cv: 4.76, bias: 0.95, status: 'Accept', rule: null }
+        ];
+
+        let auditLogs = [
+            { id: 1, user: 'Sarah Jenkins', action: 'Input Data QC', details: 'Glukosa Level 1 diinput (Hasil: 109)', timestamp: '2026-06-21 09:15' },
+            { id: 2, user: 'Alex Rivera', action: 'Input Data QC', details: 'Glukosa Level 1 diinput (Hasil: 113)', timestamp: '2026-06-22 08:00' }
+        ];
+
+        let myChart = null;
+
+        // Pindah Halaman Tab
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById('tab-' + tabId).classList.remove('hidden');
+
+            document.querySelectorAll('.nav-btn').forEach(el => {
+                el.classList.remove('bg-blue-700', 'text-white', 'shadow');
+                el.classList.add('text-blue-100', 'hover:bg-blue-800');
+            });
+            
+            const activeBtn = document.getElementById('btn-' + tabId);
+            activeBtn.classList.remove('text-blue-100', 'hover:bg-blue-800');
+            activeBtn.classList.add('bg-blue-700', 'text-white', 'shadow');
+
+            document.getElementById('page-title').innerText = tabId.replace('-', ' ');
+
+            if (tabId === 'chart') {
+                renderChart();
+            }
+        }
+
+        // Hitung Otomatis di Form
+        function updateCalculations() {
+            const mean = parseFloat(document.getElementById('form-mean').value) || 0;
+            const sd = parseFloat(document.getElementById('form-sd').value) || 0;
+            const value = parseFloat(document.getElementById('form-value').value) || 0;
+
+            if (mean && sd && value) {
+                const bias = (((value - mean) / mean) * 100).toFixed(2);
+                const sdi = ((value - mean) / sd).toFixed(2);
+                const cv = ((sd / mean) * 100).toFixed(2);
+
+                document.getElementById('calc-bias').innerText = bias + '%';
+                document.getElementById('calc-sdi').innerText = sdi;
+                document.getElementById('calc-cv').innerText = cv + '%';
+            }
+        }
+
+        // Logika Evaluasi Westgard
+        function cekWestgard(value, mean, sd, parameter, level) {
+            const sdi = (value - mean) / sd;
+            const absSDI = Math.abs(sdi);
+
+            if (absSDI > 3) return { status: 'Reject', rule: 'Aturan 1(3s): Nilai kritis melampaui batas ±3 SD.' };
+            
+            if (absSDI > 2) {
+                const histori = qcData.filter(d => d.parameter === parameter && d.level === level).map(d => d.value);
+                if (histori.length >= 1) {
+                    const prevSDI = (histori[0] - mean) / sd;
+                    if ((sdi > 2 && prevSDI > 2) || (sdi < -2 && prevSDI < -2)) return { status: 'Reject', rule: 'Aturan 2(2s): 2 kali berturut-turut di luar ±2 SD.' };
+                    if ((sdi > 2 && prevSDI < -2) || (sdi < -2 && prevSDI > 2)) return { status: 'Reject', rule: 'Aturan R(4s): Rentang data berurutan melampaui 4 SD.' };
+                }
+                return { status: 'Warning', rule: 'Peringatan 1(2s): Masuk area limit kontrol ±2 SD.' };
+            }
+            return { status: 'Accept', rule: null };
+        }
+
+        // Penanganan Input Form
+        function handleFormSubmit(e) {
+            e.preventDefault();
+            const val = parseFloat(document.getElementById('form-value').value);
+            const mean = parseFloat(document.getElementById('form-mean').value);
+            const sd = parseFloat(document.getElementById('form-sd').value);
+            const param = document.getElementById('form-parameter').value;
+            const lvl = document.getElementById('form-level').value;
+
+            const res = cekWestgard(val, mean, sd, param, lvl);
+            
+            const newLog = {
+                id: Date.now(),
+                analyst: 'Alex Rivera',
+                date: document.getElementById('form-date').value,
+                time: document.getElementById('form-time').value,
+                parameter: param,
+                level: lvl,
+                controlLot: document.getElementById('form-control-lot').value,
+                reagentLot: document.getElementById('form-reagent-lot').value,
+                mean, sd, value: val,
+                sdi: parseFloat((val - mean) / sd).toFixed(2),
+                bias: parseFloat(((val - mean) / mean) * 100).toFixed(2),
+                status: res.status,
+                rule: res.rule
+            };
+
+            qcData.unshift(newLog);
+            auditLogs.unshift({
+                id: Date.now(),
+                user: 'Alex Rivera',
+                action: 'Entri Data QC',
+                details: `${param} (${lvl}) Hasil: ${val} - Status: ${res.status}`,
+                timestamp: '2026-06-23 15:50'
+            });
+
+            document.getElementById('form-value').value = '';
+            renderData();
+            switchTab('dashboard');
+        }
+
+        // Render Seluruh Data ke Tabel UI
+        function renderData() {
+            // Update Dashboard Stats
+            document.getElementById('stat-total').innerText = qcData.length;
+            document.getElementById('stat-accept').innerText = qcData.filter(d => d.status === 'Accept').length;
+            document.getElementById('stat-warning').innerText = qcData.filter(d => d.status === 'Warning').length;
+            document.getElementById('stat-reject').innerText = qcData.filter(d => d.status === 'Reject').length;
+
+            // Render Tabel Westgard
+            const wgBody = document.getElementById('westgard-table-body');
+            wgBody.innerHTML = '';
+            qcData.forEach(d => {
+                wgBody.innerHTML += `
+                    <tr class="hover:bg-slate-50/50">
+                        <td class="p-4 font-semibold">${d.parameter} (${d.level})</td>
+                        <td class="p-4 font-mono">${d.sdi}</td>
+                        <td class="p-4"><span class="px-2 py-0.5 text-xs font-bold rounded-full ${d.status==='Accept'?'bg-green-100 text-green-800':d.status==='Warning'?'bg-yellow-100 text-yellow-800':'bg-red-100 text-red-800'}">${d.status}</span></td>
+                        <td class="p-4 text-xs text-slate-500">${d.rule || 'Kriteria Mutu Aman.'}</td>
+                    </tr>`;
+            });
+
+            // Render Tabel Riwayat (Dengan Filter)
+            const historyBody = document.getElementById('history-table-body');
+            const filterP = document.getElementById('search-param').value.toLowerCase();
+            const filterA = document.getElementById('search-analyst').value.toLowerCase();
+            historyBody.innerHTML = '';
+            
+            qcData.filter(d => d.parameter.toLowerCase().includes(filterP) && d.analyst.toLowerCase().includes(filterA)).forEach(d => {
+                historyBody.innerHTML += `
+                    <tr class="hover:bg-slate-50/50">
+                        <td class="p-4 text-xs text-slate-400">${d.date} ${d.time}</td>
+                        <td class="p-4 font-medium">${d.analyst}</td>
+                        <td class="p-4">${d.parameter} (${d.level})</td>
+                        <td class="p-4 font-mono">${d.mean}</td>
+                        <td class="p-4 font-bold">${d.value}</td>
+                        <td class="p-4 font-mono">${d.sdi}</td>
+                        <td class="p-4"><span class="px-2 py-0.5 text-xs font-bold rounded ${d.status==='Accept'?'bg-green-100 text-green-800':d.status==='Warning'?'bg-yellow-100 text-yellow-800':'bg-red-100 text-red-800'}">${d.status}</span></td>
+                    </tr>`;
+            });
+
+            // Render Audit Trail
+            const auditContainer = document.getElementById('audit-log-container');
+            auditContainer.innerHTML = '';
+            auditLogs.forEach(log => {
+                auditContainer.innerHTML += `
+                    <div class="p-4 flex items-start gap-4 hover:bg-slate-50">
+                        <span class="text-xs font-mono bg-slate-100 text-slate-600 px-2 py-0.5 rounded">${log.timestamp}</span>
+                        <div class="flex-1">
+                            <p class="text-slate-800"><strong>${log.user}</strong>: <span class="text-blue-700 font-medium">${log.action}</span></p>
+                            <p class="text-xs text-slate-400 mt-0.5">${log.details}</p>
+                        </div>
+                    </div>`;
+            });
+        }
+
+        // Render Grafik Levey-Jennings
+        function renderChart() {
+            const ctx = document.getElementById('ljChartCanvas').getContext('2d');
+            if (myChart) myChart.destroy();
+
+            const targetData = [...qcData].filter(d => d.parameter === 'Glukosa').reverse();
+
+            myChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: targetData.map(d => d.date),
+                    datasets: [
+                        { label: 'Nilai Hasil Alat', data: targetData.map(d => d.value), borderColor: '#1e40af', backgroundColor: '#3b82f6', tension: 0.1 },
+                        { label: 'Mean', data: targetData.map(() => 100), borderColor: '#22c55e', borderDash: [5, 5], pointRadius: 0 },
+                        { label: '+2 SD', data: targetData.map(() => 108), borderColor: '#f97316', borderDash: [3, 3], pointRadius: 0 },
+                        { label: '-2 SD', data: targetData.map(() => 92), borderColor: '#f97316', borderDash: [3, 3], pointRadius: 0 },
+                        { label: '+3 SD', data: targetData.map(() => 112), borderColor: '#ef4444', borderDash: [2, 2], pointRadius: 0 },
+                        { label: '-3 SD', data: targetData.map(() => 88), borderColor: '#ef4444', borderDash: [2, 2], pointRadius: 0 }
+                    ]
+                },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+        }
+
+        // Cetak Dokumen Excel
+        async function exportToExcel() {
+            const workbook = new ExcelJS.Workbook();
+            const sheet = workbook.addWorksheet('Log Kualitas');
+            sheet.columns = [
+                { header: 'Tanggal', key: 'date' }, { header: 'Parameter', key: 'parameter' },
+                { header: 'Level', key: 'level' }, { header: 'Hasil', key: 'value' }, { header: 'Status', key: 'status' }
+            ];
+            qcData.forEach(d => sheet.addRow(d));
+            const buf = await workbook.xlsx.writeBuffer();
+            const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = 'Laporan_LabQC.xlsx';
+            link.click();
+        }
+
+        // Cetak Dokumen PDF
+        function exportToPDF() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            doc.text('Laporan Hasil Evaluasi Mutu LabQC Monitor', 14, 20);
+            let y = 35;
+            qcData.forEach((d, i) => {
+                doc.text(`${i+1}. ${d.date} | ${d.parameter} | Hasil: ${d.value} | Status: [${d.status}]`, 14, y);
+                y += 10;
+            });
+            doc.save('Laporan_LabQC.pdf');
+        }
+
+        // Inisialisasi Pertama Kali saat File Dibuka
+        renderData();
+    </script>
+</body>
+</html>
